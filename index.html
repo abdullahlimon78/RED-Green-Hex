@@ -1,0 +1,1161 @@
+<!DOCTYPE html>
+<html lang="bn" class="h-full">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>RED Green Hex - AI Chat</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+    <style>
+        .custom-scrollbar::-webkit-scrollbar { width: 5px; }
+        .custom-scrollbar::-webkit-scrollbar-thumb { background: #10b981; border-radius: 10px; }
+        #loading {
+            position: fixed; inset: 0; background: white; 
+            display: flex; flex-direction: column; align-items: center; justify-content: center;
+            z-index: 9999; font-family: sans-serif;
+        }
+        .dark #loading { background: #064e3b; color: white; }
+        .brand-gradient {
+            background: linear-gradient(to right, #ef4444, #10b981);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+    </style>
+</head>
+<body class="bg-gray-50 dark:bg-gray-900 text-gray-900 dark:text-gray-100 h-full overflow-hidden">
+
+    <div id="loading">
+        <h1 class="text-2xl font-bold brand-gradient mb-2">RED Green Hex</h1>
+        <p class="animate-pulse">প্রস্তুত হচ্ছে...</p>
+    </div>
+
+    <div id="app" class="flex h-full w-full opacity-0 transition-opacity duration-500">
+        <aside id="sidebar" class="fixed inset-y-0 left-0 z-50 w-72 bg-white dark:bg-emerald-950 border-r border-emerald-100 dark:border-emerald-900 flex flex-col -translate-x-full md:relative md:translate-x-0 transition-transform duration-300">
+            <div class="p-4 border-b border-gray-200 dark:border-emerald-800 flex justify-between items-center">
+                <h1 class="font-bold text-xl brand-gradient">RED Green Hex</h1>
+                <button onclick="toggleSidebar()" class="md:hidden p-2 text-red-500">✕</button>
+            </div>
+            
+            <div class="p-4">
+                <button onclick="createNewChat()" class="w-full flex items-center justify-center gap-2 px-4 py-3 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-sm transition-all shadow-lg shadow-emerald-200 dark:shadow-none">
+                    <span>+</span> নতুন চ্যাট শুরু করুন
+                </button>
+            </div>
+
+            <div id="chat-list" class="flex-1 overflow-y-auto custom-scrollbar p-2 space-y-1"></div>
+
+            <div class="p-4 border-t border-gray-200 dark:border-emerald-800 space-y-2">
+                <button onclick="toggleDarkMode()" class="w-full flex items-center gap-3 p-2 hover:bg-emerald-50 dark:hover:bg-emerald-900 rounded-lg transition">
+                    <span id="theme-icon">🌙</span> থিম পরিবর্তন
+                </button>
+                <button onclick="openSettings()" class="w-full flex items-center gap-3 p-2 hover:bg-emerald-50 dark:hover:bg-emerald-900 rounded-lg transition">
+                    ⚙️ সেটিংস (API Key)
+                </button>
+            </div>
+        </aside>
+
+        <main class="flex-1 flex flex-col min-w-0 h-full relative">
+            <header class="h-14 flex items-center px-4 border-b border-gray-200 dark:border-emerald-900 bg-white/80 dark:bg-emerald-950/80 backdrop-blur-md">
+                <button onclick="toggleSidebar()" class="p-2 mr-2 md:hidden text-emerald-600">☰</button>
+                <h2 id="current-chat-title" class="font-medium truncate text-emerald-700 dark:text-emerald-400">RED Green Hex AI</h2>
+            </header>
+
+            <div id="messages-container" class="flex-1 overflow-y-auto custom-scrollbar p-4 md:p-8 space-y-6 pb-32">
+                <div id="welcome-screen" class="h-full flex flex-col items-center justify-center text-center space-y-4">
+                    <div class="w-20 h-20 bg-gradient-to-tr from-red-500 to-emerald-500 rounded-3xl rotate-12 flex items-center justify-center text-white text-4xl font-bold shadow-xl">RG</div>
+                    <h1 class="text-3xl font-bold brand-gradient">স্বাগতম RED Green Hex-এ!</h1>
+                    <p class="text-gray-500 max-w-sm">আমি আপনার নতুন AI সহকারী। শুরু করতে নিচে কিছু লিখুন।</p>
+                </div>
+            </div>
+
+            <div class="absolute bottom-0 left-0 right-0 p-4 bg-gradient-to-t from-gray-50 dark:from-gray-900">
+                <div class="max-w-3xl mx-auto relative">
+                    <textarea id="user-input" rows="1" 
+                        class="w-full p-4 pr-14 rounded-2xl border border-emerald-200 dark:border-emerald-800 bg-white dark:bg-gray-800 focus:ring-2 focus:ring-emerald-500 focus:outline-none resize-none shadow-xl custom-scrollbar"
+                        placeholder="আপনার প্রশ্নটি এখানে লিখুন..."></textarea>
+                    <button id="send-btn" onclick="handleSendMessage()" 
+                        class="absolute right-3 bottom-3 p-2 bg-emerald-600 text-white rounded-xl hover:bg-red-500 transition-all">
+                        <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 5l7 7m0 0l-7 7m7-7H3"></path></svg>
+                    </button>
+                </div>
+                <div class="h-4"></div>
+            </div>
+        </main>
+    </div>
+
+    <div id="settings-modal" class="fixed inset-0 z-[100] hidden flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm">
+        <div class="bg-white dark:bg-gray-800 w-full max-w-md rounded-2xl p-6 shadow-2xl border-t-4 border-emerald-500">
+            <h3 class="text-xl font-bold mb-4 brand-gradient">সেটিংস</h3>
+            <div class="space-y-4 text-sm">
+                <div>
+                    <label class="block font-medium mb-1">OpenRouter API Key</label>
+                    <input type="password" id="api-key-input" placeholder="sk-or-v1-..." class="w-full p-2 border rounded dark:bg-gray-700 dark:border-emerald-900">
+                </div>
+                <div>
+                    <label class="block font-medium mb-1">AI মডেল</label>
+                    <input type="text" id="model-input" class="w-full p-2 border rounded dark:bg-gray-700 dark:border-emerald-900">
+                </div>
+            </div>
+            <div class="mt-6 flex justify-end gap-3">
+                <button onclick="closeSettings()" class="px-4 py-2 text-gray-500">বাতিল</button>
+                <button onclick="saveSettings()" class="px-6 py-2 bg-emerald-600 text-white rounded-lg font-bold">সেভ করুন</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // State
+        let state = {
+            apiKey: localStorage.getItem('rg_api_key') || '',
+            model: localStorage.getItem('rg_model') || 'google/gemini-2.0-flash-lite:free',
+            darkMode: localStorage.getItem('rg_dark_mode') === 'true',
+            chats: JSON.parse(localStorage.getItem('rg_chats')) || [],
+            currentChatId: null,
+            isGenerating: false
+        };
+
+        const elements = {
+            app: document.getElementById('app'),
+            loading: document.getElementById('loading'),
+            sidebar: document.getElementById('sidebar'),
+            chatList: document.getElementById('chat-list'),
+            messagesContainer: document.getElementById('messages-container'),
+            userInput: document.getElementById('user-input'),
+            settingsModal: document.getElementById('settings-modal'),
+            currentChatTitle: document.getElementById('current-chat-title')
+        };
+
+        function init() {
+            if (state.darkMode) document.documentElement.classList.add('dark');
+            renderChatList();
+            elements.userInput.addEventListener('input', function() {
+                this.style.height = 'auto';
+                this.style.height = (this.scrollHeight) + 'px';
+            });
+            setTimeout(() => {
+                elements.loading.classList.add('hidden');
+                elements.app.classList.remove('opacity-0');
+            }, 800);
+        }
+
+        function toggleSidebar() { elements.sidebar.classList.toggle('-translate-x-full'); }
+
+        function createNewChat() {
+            const id = Date.now().toString();
+            state.chats.unshift({ id, title: 'নতুন কথোপকথন', messages: [] });
+            state.currentChatId = id;
+            saveState();
+            renderChatList();
+            renderMessages();
+            if (window.innerWidth < 768) toggleSidebar();
+        }
+
+        async function handleSendMessage() {
+            const text = elements.userInput.value.trim();
+            if (!text || state.isGenerating) return;
+            if (!state.apiKey) return openSettings();
+
+            if (!state.currentChatId) {
+                const id = Date.now().toString();
+                state.chats.unshift({ id, title: text.substring(0, 25), messages: [] });
+                state.currentChatId = id;
+            }
+
+            const chat = state.chats.find(c => c.id === state.currentChatId);
+            chat.messages.push({ role: 'user', content: text });
+            elements.userInput.value = '';
+            renderMessages();
+            
+            state.isGenerating = true;
+            const aiMsg = { role: 'assistant', content: '' };
+            chat.messages.push(aiMsg);
+            const msgIdx = chat.messages.length - 1;
+            const msgDiv = document.getElementById(`msg-${msgIdx}`);
+
+            try {
+                const res = await fetch("https://openrouter.ai/api/v1/chat/completions", {
+                    method: "POST",
+                    headers: { "Authorization": `Bearer ${state.apiKey}`, "Content-Type": "application/json" },
+                    body: JSON.stringify({ model: state.model, messages: chat.messages.slice(0, -1), stream: true })
+                });
+
+                const reader = res.body.getReader();
+                const decoder = new TextDecoder();
+                while (true) {
+                    const { done, value } = await reader.read();
+                    if (done) break;
+                    const lines = decoder.decode(value).split('\n').filter(l => l.startsWith('data: '));
+                    for (const line of lines) {
+                        try {
+                            const data = JSON.parse(line.slice(6));
+                            const token = data.choices[0]?.delta?.content || '';
+                            aiMsg.content += token;
+                            msgDiv.innerHTML = marked.parse(aiMsg.content);
+                            elements.messagesContainer.scrollTop = elements.messagesContainer.scrollHeight;
+                        } catch(e){}
+                    }
+                }
+            } catch (err) { aiMsg.content = "Error: " + err.message; renderMessages(); }
+            state.isGenerating = false;
+            saveState();
+        }
+
+        function renderChatList() {
+            elements.chatList.innerHTML = state.chats.map(c => `
+                <div onclick="switchChat('${c.id}')" class="p-3 rounded-xl cursor-pointer transition flex justify-between group ${state.currentChatId === c.id ? 'bg-emerald-100 dark:bg-emerald-900 text-emerald-700' : 'hover:bg-gray-100 dark:hover:bg-emerald-900/30'}">
+                    <span class="truncate text-sm"># ${c.title}</span>
+                </div>
+            `).join('');
+        }
+
+        function switchChat(id) { state.currentChatId = id; renderMessages(); renderChatList(); if (window.innerWidth < 768) toggleSidebar(); }
+
+        function renderMessages() {
+            const chat = state.chats.find(c => c.id === state.currentChatId);
+            if (!chat) { document.getElementById('welcome-screen').classList.remove('hidden'); return; }
+            document.getElementById('welcome-screen').classList.add('hidden');
+            elements.messagesContainer.innerHTML = chat.messages.map((m, i) => `
+                <div class="flex ${m.role === 'user' ? 'justify-end' : 'justify-start'} animate-fadeIn">
+                    <div class="max-w-[85%] rounded-2xl p-4 ${m.role === 'user' ? 'bg-emerald-600 text-white shadow-lg' : 'bg-white dark:bg-gray-800 border border-emerald-100 dark:border-emerald-900 shadow-sm'}">
+                        <div id="msg-${i}" class="prose dark:prose-invert text-sm leading-relaxed">${marked.parse(m.content || '...')}</div>
+                    </div>
+                </div>
+            `).join('');
+            elements.messagesContainer.scrollTop = elements.messagesContainer.scrollHeight;
+        }
+
+        function toggleDarkMode() { state.darkMode = !state.darkMode; document.documentElement.classList.toggle('dark'); saveState(); }
+        function openSettings() { document.getElementById('api-key-input').value = state.apiKey; document.getElementById('model-input').value = state.model; elements.settingsModal.classList.remove('hidden'); }
+        function closeSettings() { elements.settingsModal.classList.add('hidden'); }
+        function saveSettings() { state.apiKey = document.getElementById('api-key-input').value; state.model = document.getElementById('model-input').value; saveState(); closeSettings(); }
+        function saveState() { 
+            localStorage.setItem('rg_api_key', state.apiKey); 
+            localStorage.setItem('rg_model', state.<!DOCTYPE html>
+<html lang="bn" class="h-full">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>RED Green Hex - AI Chat</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+    <style>
+        .custom-scrollbar::-webkit-scrollbar { width: 5px; }
+        .custom-scrollbar::-webkit-scrollbar-thumb { background: #10b981; border-radius: 10px; }
+        #loading {
+            position: fixed; inset: 0; background: white; 
+            display: flex; flex-direction: column; align-items: center; justify-content: center;
+            z-index: 9999; font-family: sans-serif;
+        }
+        .dark #loading { background: #064e3b; color: white; }
+        .brand-gradient {
+            background: linear-gradient(to right, #ef4444, #10b981);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+    </style>
+</head>
+<body class="bg-gray-50 dark:bg-gray-900 text-gray-900 dark:text-gray-100 h-full overflow-hidden">
+
+    <div id="loading">
+        <h1 class="text-2xl font-bold brand-gradient mb-2">RED Green Hex</h1>
+        <p class="animate-pulse">প্রস্তুত হচ্ছে...</p>
+    </div>
+
+    <div id="app" class="flex h-full w-full opacity-0 transition-opacity duration-500">
+        <aside id="sidebar" class="fixed inset-y-0 left-0 z-50 w-72 bg-white dark:bg-emerald-950 border-r border-emerald-100 dark:border-emerald-900 flex flex-col -translate-x-full md:relative md:translate-x-0 transition-transform duration-300">
+            <div class="p-4 border-b border-gray-200 dark:border-emerald-800 flex justify-between items-center">
+                <h1 class="font-bold text-xl brand-gradient">RED Green Hex</h1>
+                <button onclick="toggleSidebar()" class="md:hidden p-2 text-red-500">✕</button>
+            </div>
+            
+            <div class="p-4">
+                <button onclick="createNewChat()" class="w-full flex items-center justify-center gap-2 px-4 py-3 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-sm transition-all shadow-lg shadow-emerald-200 dark:shadow-none">
+                    <span>+</span> নতুন চ্যাট শুরু করুন
+                </button>
+            </div>
+
+            <div id="chat-list" class="flex-1 overflow-y-auto custom-scrollbar p-2 space-y-1"></div>
+
+            <div class="p-4 border-t border-gray-200 dark:border-emerald-800 space-y-2">
+                <button onclick="toggleDarkMode()" class="w-full flex items-center gap-3 p-2 hover:bg-emerald-50 dark:hover:bg-emerald-900 rounded-lg transition">
+                    <span id="theme-icon">🌙</span> থিম পরিবর্তন
+                </button>
+                <button onclick="openSettings()" class="w-full flex items-center gap-3 p-2 hover:bg-emerald-50 dark:hover:bg-emerald-900 rounded-lg transition">
+                    ⚙️ সেটিংস (API Key)
+                </button>
+            </div>
+        </aside>
+
+        <main class="flex-1 flex flex-col min-w-0 h-full relative">
+            <header class="h-14 flex items-center px-4 border-b border-gray-200 dark:border-emerald-900 bg-white/80 dark:bg-emerald-950/80 backdrop-blur-md">
+                <button onclick="toggleSidebar()" class="p-2 mr-2 md:hidden text-emerald-600">☰</button>
+                <h2 id="current-chat-title" class="font-medium truncate text-emerald-700 dark:text-emerald-400">RED Green Hex AI</h2>
+            </header>
+
+            <div id="messages-container" class="flex-1 overflow-y-auto custom-scrollbar p-4 md:p-8 space-y-6 pb-32">
+                <div id="welcome-screen" class="h-full flex flex-col items-center justify-center text-center space-y-4">
+                    <div class="w-20 h-20 bg-gradient-to-tr from-red-500 to-emerald-500 rounded-3xl rotate-12 flex items-center justify-center text-white text-4xl font-bold shadow-xl">RG</div>
+                    <h1 class="text-3xl font-bold brand-gradient">স্বাগতম RED Green Hex-এ!</h1>
+                    <p class="text-gray-500 max-w-sm">আমি আপনার নতুন AI সহকারী। শুরু করতে নিচে কিছু লিখুন।</p>
+                </div>
+            </div>
+
+            <div class="absolute bottom-0 left-0 right-0 p-4 bg-gradient-to-t from-gray-50 dark:from-gray-900">
+                <div class="max-w-3xl mx-auto relative">
+                    <textarea id="user-input" rows="1" 
+                        class="w-full p-4 pr-14 rounded-2xl border border-emerald-200 dark:border-emerald-800 bg-white dark:bg-gray-800 focus:ring-2 focus:ring-emerald-500 focus:outline-none resize-none shadow-xl custom-scrollbar"
+                        placeholder="আপনার প্রশ্নটি এখানে লিখুন..."></textarea>
+                    <button id="send-btn" onclick="handleSendMessage()" 
+                        class="absolute right-3 bottom-3 p-2 bg-emerald-600 text-white rounded-xl hover:bg-red-500 transition-all">
+                        <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 5l7 7m0 0l-7 7m7-7H3"></path></svg>
+                    </button>
+                </div>
+                <div class="h-4"></div>
+            </div>
+        </main>
+    </div>
+
+    <div id="settings-modal" class="fixed inset-0 z-[100] hidden flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm">
+        <div class="bg-white dark:bg-gray-800 w-full max-w-md rounded-2xl p-6 shadow-2xl border-t-4 border-emerald-500">
+            <h3 class="text-xl font-bold mb-4 brand-gradient">সেটিংস</h3>
+            <div class="space-y-4 text-sm">
+                <div>
+                    <label class="block font-medium mb-1">OpenRouter API Key</label>
+                    <input type="password" id="api-key-input" placeholder="sk-or-v1-..." class="w-full p-2 border rounded dark:bg-gray-700 dark:border-emerald-900">
+                </div>
+                <div>
+                    <label class="block font-medium mb-1">AI মডেল</label>
+                    <input type="text" id="model-input" class="w-full p-2 border rounded dark:bg-gray-700 dark:border-emerald-900">
+                </div>
+            </div>
+            <div class="mt-6 flex justify-end gap-3">
+                <button onclick="closeSettings()" class="px-4 py-2 text-gray-500">বাতিল</button>
+                <button onclick="saveSettings()" class="px-6 py-2 bg-emerald-600 text-white rounded-lg font-bold">সেভ করুন</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // State
+        let state = {
+            apiKey: localStorage.getItem('rg_api_key') || '',
+            model: localStorage.getItem('rg_model') || 'google/gemini-2.0-flash-lite:free',
+            darkMode: localStorage.getItem('rg_dark_mode') === 'true',
+            chats: JSON.parse(localStorage.getItem('rg_chats')) || [],
+            currentChatId: null,
+            isGenerating: false
+        };
+
+        const elements = {
+            app: document.getElementById('app'),
+            loading: document.getElementById('loading'),
+            sidebar: document.getElementById('sidebar'),
+            chatList: document.getElementById('chat-list'),
+            messagesContainer: document.getElementById('messages-container'),
+            userInput: document.getElementById('user-input'),
+            settingsModal: document.getElementById('settings-modal'),
+            currentChatTitle: document.getElementById('current-chat-title')
+        };
+
+        function init() {
+            if (state.darkMode) document.documentElement.classList.add('dark');
+            renderChatList();
+            elements.userInput.addEventListener('input', function() {
+                this.style.height = 'auto';
+                this.style.height = (this.scrollHeight) + 'px';
+            });
+            setTimeout(() => {
+                elements.loading.classList.add('hidden');
+                elements.app.classList.remove('opacity-0');
+            }, 800);
+        }
+
+        function toggleSidebar() { elements.sidebar.classList.toggle('-translate-x-full'); }
+
+        function createNewChat() {
+            const id = Date.now().toString();
+            state.chats.unshift({ id, title: 'নতুন কথোপকথন', messages: [] });
+            state.currentChatId = id;
+            saveState();
+            renderChatList();
+            renderMessages();
+            if (window.innerWidth < 768) toggleSidebar();
+        }
+
+        async function handleSendMessage() {
+            const text = elements.userInput.value.trim();
+            if (!text || state.isGenerating) return;
+            if (!state.apiKey) return openSettings();
+
+            if (!state.currentChatId) {
+                const id = Date.now().toString();
+                state.chats.unshift({ id, title: text.substring(0, 25), messages: [] });
+                state.currentChatId = id;
+            }
+
+            const chat = state.chats.find(c => c.id === state.currentChatId);
+            chat.messages.push({ role: 'user', content: text });
+            elements.userInput.value = '';
+            renderMessages();
+            
+            state.isGenerating = true;
+            const aiMsg = { role: 'assistant', content: '' };
+            chat.messages.push(aiMsg);
+            const msgIdx = chat.messages.length - 1;
+            const msgDiv = document.getElementById(`msg-${msgIdx}`);
+
+            try {
+                const res = await fetch("https://openrouter.ai/api/v1/chat/completions", {
+                    method: "POST",
+                    headers: { "Authorization": `Bearer ${state.apiKey}`, "Content-Type": "application/json" },
+                    body: JSON.stringify({ model: state.model, messages: chat.messages.slice(0, -1), stream: true })
+                });
+
+                const reader = res.body.getReader();
+                const decoder = new TextDecoder();
+                while (true) {
+                    const { done, value } = await reader.read();
+                    if (done) break;
+                    const lines = decoder.decode(value).split('\n').filter(l => l.startsWith('data: '));
+                    for (const line of lines) {
+                        try {
+                            const data = JSON.parse(line.slice(6));
+                            const token = data.choices[0]?.delta?.content || '';
+                            aiMsg.content += token;
+                            msgDiv.innerHTML = marked.parse(aiMsg.content);
+                            elements.messagesContainer.scrollTop = elements.messagesContainer.scrollHeight;
+                        } catch(e){}
+                    }
+                }
+            } catch (err) { aiMsg.content = "Error: " + err.message; renderMessages(); }
+            state.isGenerating = false;
+            saveState();
+        }
+
+        function renderChatList() {
+            elements.chatList.innerHTML = state.chats.map(c => `
+                <div onclick="switchChat('${c.id}')" class="p-3 rounded-xl cursor-pointer transition flex justify-between group ${state.currentChatId === c.id ? 'bg-emerald-100 dark:bg-emerald-900 text-emerald-700' : 'hover:bg-gray-100 dark:hover:bg-emerald-900/30'}">
+                    <span class="truncate text-sm"># ${c.title}</span>
+                </div>
+            `).join('');
+        }
+
+        function switchChat(id) { state.currentChatId = id; renderMessages(); renderChatList(); if (window.innerWidth < 768) toggleSidebar(); }
+
+        function renderMessages() {
+            const chat = state.chats.find(c => c.id === state.currentChatId);
+            if (!chat) { document.getElementById('welcome-screen').classList.remove('hidden'); return; }
+            document.getElementById('welcome-screen').classList.add('hidden');
+            elements.messagesContainer.innerHTML = chat.messages.map((m, i) => `
+                <div class="flex ${m.role === 'user' ? 'justify-end' : 'justify-start'} animate-fadeIn">
+                    <div class="max-w-[85%] rounded-2xl p-4 ${m.role === 'user' ? 'bg-emerald-600 text-white shadow-lg' : 'bg-white dark:bg-gray-800 border border-emerald-100 dark:border-emerald-900 shadow-sm'}">
+                        <div id="msg-${i}" class="prose dark:prose-invert text-sm leading-relaxed">${marked.parse(m.content || '...')}</div>
+                    </div>
+                </div>
+            `).join('');
+            elements.messagesContainer.scrollTop = elements.messagesContainer.scrollHeight;
+        }
+
+        function toggleDarkMode() { state.darkMode = !state.darkMode; document.documentElement.classList.toggle('dark'); saveState(); }
+        function openSettings() { document.getElementById('api-key-input').value = state.apiKey; document.getElementById('model-input').value = state.model; elements.settingsModal.classList.remove('hidden'); }
+        function closeSettings() { elements.settingsModal.classList.add('hidden'); }
+        function saveSettings() { state.apiKey = document.getElementById('api-key-input').value; state.model = document.getElementById('model-input').value; saveState(); closeSettings(); }
+        function saveState() { 
+            localStorage.setItem('rg_api_key', state.apiKey); 
+            localStorage.setItem('rg_model', state.<!DOCTYPE html>
+<html lang="bn" class="h-full">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>RED Green Hex - AI Chat</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+    <style>
+        .custom-scrollbar::-webkit-scrollbar { width: 5px; }
+        .custom-scrollbar::-webkit-scrollbar-thumb { background: #10b981; border-radius: 10px; }
+        #loading {
+            position: fixed; inset: 0; background: white; 
+            display: flex; flex-direction: column; align-items: center; justify-content: center;
+            z-index: 9999; font-family: sans-serif;
+        }
+        .dark #loading { background: #064e3b; color: white; }
+        .brand-gradient {
+            background: linear-gradient(to right, #ef4444, #10b981);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+    </style>
+</head>
+<body class="bg-gray-50 dark:bg-gray-900 text-gray-900 dark:text-gray-100 h-full overflow-hidden">
+
+    <div id="loading">
+        <h1 class="text-2xl font-bold brand-gradient mb-2">RED Green Hex</h1>
+        <p class="animate-pulse">প্রস্তুত হচ্ছে...</p>
+    </div>
+
+    <div id="app" class="flex h-full w-full opacity-0 transition-opacity duration-500">
+        <aside id="sidebar" class="fixed inset-y-0 left-0 z-50 w-72 bg-white dark:bg-emerald-950 border-r border-emerald-100 dark:border-emerald-900 flex flex-col -translate-x-full md:relative md:translate-x-0 transition-transform duration-300">
+            <div class="p-4 border-b border-gray-200 dark:border-emerald-800 flex justify-between items-center">
+                <h1 class="font-bold text-xl brand-gradient">RED Green Hex</h1>
+                <button onclick="toggleSidebar()" class="md:hidden p-2 text-red-500">✕</button>
+            </div>
+            
+            <div class="p-4">
+                <button onclick="createNewChat()" class="w-full flex items-center justify-center gap-2 px-4 py-3 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-sm transition-all shadow-lg shadow-emerald-200 dark:shadow-none">
+                    <span>+</span> নতুন চ্যাট শুরু করুন
+                </button>
+            </div>
+
+            <div id="chat-list" class="flex-1 overflow-y-auto custom-scrollbar p-2 space-y-1"></div>
+
+            <div class="p-4 border-t border-gray-200 dark:border-emerald-800 space-y-2">
+                <button onclick="toggleDarkMode()" class="w-full flex items-center gap-3 p-2 hover:bg-emerald-50 dark:hover:bg-emerald-900 rounded-lg transition">
+                    <span id="theme-icon">🌙</span> থিম পরিবর্তন
+                </button>
+                <button onclick="openSettings()" class="w-full flex items-center gap-3 p-2 hover:bg-emerald-50 dark:hover:bg-emerald-900 rounded-lg transition">
+                    ⚙️ সেটিংস (API Key)
+                </button>
+            </div>
+        </aside>
+
+        <main class="flex-1 flex flex-col min-w-0 h-full relative">
+            <header class="h-14 flex items-center px-4 border-b border-gray-200 dark:border-emerald-900 bg-white/80 dark:bg-emerald-950/80 backdrop-blur-md">
+                <button onclick="toggleSidebar()" class="p-2 mr-2 md:hidden text-emerald-600">☰</button>
+                <h2 id="current-chat-title" class="font-medium truncate text-emerald-700 dark:text-emerald-400">RED Green Hex AI</h2>
+            </header>
+
+            <div id="messages-container" class="flex-1 overflow-y-auto custom-scrollbar p-4 md:p-8 space-y-6 pb-32">
+                <div id="welcome-screen" class="h-full flex flex-col items-center justify-center text-center space-y-4">
+                    <div class="w-20 h-20 bg-gradient-to-tr from-red-500 to-emerald-500 rounded-3xl rotate-12 flex items-center justify-center text-white text-4xl font-bold shadow-xl">RG</div>
+                    <h1 class="text-3xl font-bold brand-gradient">স্বাগতম RED Green Hex-এ!</h1>
+                    <p class="text-gray-500 max-w-sm">আমি আপনার নতুন AI সহকারী। শুরু করতে নিচে কিছু লিখুন।</p>
+                </div>
+            </div>
+
+            <div class="absolute bottom-0 left-0 right-0 p-4 bg-gradient-to-t from-gray-50 dark:from-gray-900">
+                <div class="max-w-3xl mx-auto relative">
+                    <textarea id="user-input" rows="1" 
+                        class="w-full p-4 pr-14 rounded-2xl border border-emerald-200 dark:border-emerald-800 bg-white dark:bg-gray-800 focus:ring-2 focus:ring-emerald-500 focus:outline-none resize-none shadow-xl custom-scrollbar"
+                        placeholder="আপনার প্রশ্নটি এখানে লিখুন..."></textarea>
+                    <button id="send-btn" onclick="handleSendMessage()" 
+                        class="absolute right-3 bottom-3 p-2 bg-emerald-600 text-white rounded-xl hover:bg-red-500 transition-all">
+                        <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 5l7 7m0 0l-7 7m7-7H3"></path></svg>
+                    </button>
+                </div>
+                <div class="h-4"></div>
+            </div>
+        </main>
+    </div>
+
+    <div id="settings-modal" class="fixed inset-0 z-[100] hidden flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm">
+        <div class="bg-white dark:bg-gray-800 w-full max-w-md rounded-2xl p-6 shadow-2xl border-t-4 border-emerald-500">
+            <h3 class="text-xl font-bold mb-4 brand-gradient">সেটিংস</h3>
+            <div class="space-y-4 text-sm">
+                <div>
+                    <label class="block font-medium mb-1">OpenRouter API Key</label>
+                    <input type="password" id="api-key-input" placeholder="sk-or-v1-..." class="w-full p-2 border rounded dark:bg-gray-700 dark:border-emerald-900">
+                </div>
+                <div>
+                    <label class="block font-medium mb-1">AI মডেল</label>
+                    <input type="text" id="model-input" class="w-full p-2 border rounded dark:bg-gray-700 dark:border-emerald-900">
+                </div>
+            </div>
+            <div class="mt-6 flex justify-end gap-3">
+                <button onclick="closeSettings()" class="px-4 py-2 text-gray-500">বাতিল</button>
+                <button onclick="saveSettings()" class="px-6 py-2 bg-emerald-600 text-white rounded-lg font-bold">সেভ করুন</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // State
+        let state = {
+            apiKey: localStorage.getItem('rg_api_key') || '',
+            model: localStorage.getItem('rg_model') || 'google/gemini-2.0-flash-lite:free',
+            darkMode: localStorage.getItem('rg_dark_mode') === 'true',
+            chats: JSON.parse(localStorage.getItem('rg_chats')) || [],
+            currentChatId: null,
+            isGenerating: false
+        };
+
+        const elements = {
+            app: document.getElementById('app'),
+            loading: document.getElementById('loading'),
+            sidebar: document.getElementById('sidebar'),
+            chatList: document.getElementById('chat-list'),
+            messagesContainer: document.getElementById('messages-container'),
+            userInput: document.getElementById('user-input'),
+            settingsModal: document.getElementById('settings-modal'),
+            currentChatTitle: document.getElementById('current-chat-title')
+        };
+
+        function init() {
+            if (state.darkMode) document.documentElement.classList.add('dark');
+            renderChatList();
+            elements.userInput.addEventListener('input', function() {
+                this.style.height = 'auto';
+                this.style.height = (this.scrollHeight) + 'px';
+            });
+            setTimeout(() => {
+                elements.loading.classList.add('hidden');
+                elements.app.classList.remove('opacity-0');
+            }, 800);
+        }
+
+        function toggleSidebar() { elements.sidebar.classList.toggle('-translate-x-full'); }
+
+        function createNewChat() {
+            const id = Date.now().toString();
+            state.chats.unshift({ id, title: 'নতুন কথোপকথন', messages: [] });
+            state.currentChatId = id;
+            saveState();
+            renderChatList();
+            renderMessages();
+            if (window.innerWidth < 768) toggleSidebar();
+        }
+
+        async function handleSendMessage() {
+            const text = elements.userInput.value.trim();
+            if (!text || state.isGenerating) return;
+            if (!state.apiKey) return openSettings();
+
+            if (!state.currentChatId) {
+                const id = Date.now().toString();
+                state.chats.unshift({ id, title: text.substring(0, 25), messages: [] });
+                state.currentChatId = id;
+            }
+
+            const chat = state.chats.find(c => c.id === state.currentChatId);
+            chat.messages.push({ role: 'user', content: text });
+            elements.userInput.value = '';
+            renderMessages();
+            
+            state.isGenerating = true;
+            const aiMsg = { role: 'assistant', content: '' };
+            chat.messages.push(aiMsg);
+            const msgIdx = chat.messages.length - 1;
+            const msgDiv = document.getElementById(`msg-${msgIdx}`);
+
+            try {
+                const res = await fetch("https://openrouter.ai/api/v1/chat/completions", {
+                    method: "POST",
+                    headers: { "Authorization": `Bearer ${state.apiKey}`, "Content-Type": "application/json" },
+                    body: JSON.stringify({ model: state.model, messages: chat.messages.slice(0, -1), stream: true })
+                });
+
+                const reader = res.body.getReader();
+                const decoder = new TextDecoder();
+                while (true) {
+                    const { done, value } = await reader.read();
+                    if (done) break;
+                    const lines = decoder.decode(value).split('\n').filter(l => l.startsWith('data: '));
+                    for (const line of lines) {
+                        try {
+                            const data = JSON.parse(line.slice(6));
+                            const token = data.choices[0]?.delta?.content || '';
+                            aiMsg.content += token;
+                            msgDiv.innerHTML = marked.parse(aiMsg.content);
+                            elements.messagesContainer.scrollTop = elements.messagesContainer.scrollHeight;
+                        } catch(e){}
+                    }
+                }
+            } catch (err) { aiMsg.content = "Error: " + err.message; renderMessages(); }
+            state.isGenerating = false;
+            saveState();
+        }
+
+        function renderChatList() {
+            elements.chatList.innerHTML = state.chats.map(c => `
+                <div onclick="switchChat('${c.id}')" class="p-3 rounded-xl cursor-pointer transition flex justify-between group ${state.currentChatId === c.id ? 'bg-emerald-100 dark:bg-emerald-900 text-emerald-700' : 'hover:bg-gray-100 dark:hover:bg-emerald-900/30'}">
+                    <span class="truncate text-sm"># ${c.title}</span>
+                </div>
+            `).join('');
+        }
+
+        function switchChat(id) { state.currentChatId = id; renderMessages(); renderChatList(); if (window.innerWidth < 768) toggleSidebar(); }
+
+        function renderMessages() {
+            const chat = state.chats.find(c => c.id === state.currentChatId);
+            if (!chat) { document.getElementById('welcome-screen').classList.remove('hidden'); return; }
+            document.getElementById('welcome-screen').classList.add('hidden');
+            elements.messagesContainer.innerHTML = chat.messages.map((m, i) => `
+                <div class="flex ${m.role === 'user' ? 'justify-end' : 'justify-start'} animate-fadeIn">
+                    <div class="max-w-[85%] rounded-2xl p-4 ${m.role === 'user' ? 'bg-emerald-600 text-white shadow-lg' : 'bg-white dark:bg-gray-800 border border-emerald-100 dark:border-emerald-900 shadow-sm'}">
+                        <div id="msg-${i}" class="prose dark:prose-invert text-sm leading-relaxed">${marked.parse(m.content || '...')}</div>
+                    </div>
+                </div>
+            `).join('');
+            elements.messagesContainer.scrollTop = elements.messagesContainer.scrollHeight;
+        }
+
+        function toggleDarkMode() { state.darkMode = !state.darkMode; document.documentElement.classList.toggle('dark'); saveState(); }
+        function openSettings() { document.getElementById('api-key-input').value = state.apiKey; document.getElementById('model-input').value = state.model; elements.settingsModal.classList.remove('hidden'); }
+        function closeSettings() { elements.settingsModal.classList.add('hidden'); }
+        function saveSettings() { state.apiKey = document.getElementById('api-key-input').value; state.model = document.getElementById('model-input').value; saveState(); closeSettings(); }
+        function saveState() { 
+            localStorage.setItem('rg_api_key', state.apiKey); 
+            localStorage.setItem('rg_model', state.<!DOCTYPE html>
+<html lang="bn" class="h-full">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>RED Green Hex - AI Chat</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+    <style>
+        .custom-scrollbar::-webkit-scrollbar { width: 5px; }
+        .custom-scrollbar::-webkit-scrollbar-thumb { background: #10b981; border-radius: 10px; }
+        #loading {
+            position: fixed; inset: 0; background: white; 
+            display: flex; flex-direction: column; align-items: center; justify-content: center;
+            z-index: 9999; font-family: sans-serif;
+        }
+        .dark #loading { background: #064e3b; color: white; }
+        .brand-gradient {
+            background: linear-gradient(to right, #ef4444, #10b981);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+    </style>
+</head>
+<body class="bg-gray-50 dark:bg-gray-900 text-gray-900 dark:text-gray-100 h-full overflow-hidden">
+
+    <div id="loading">
+        <h1 class="text-2xl font-bold brand-gradient mb-2">RED Green Hex</h1>
+        <p class="animate-pulse">প্রস্তুত হচ্ছে...</p>
+    </div>
+
+    <div id="app" class="flex h-full w-full opacity-0 transition-opacity duration-500">
+        <aside id="sidebar" class="fixed inset-y-0 left-0 z-50 w-72 bg-white dark:bg-emerald-950 border-r border-emerald-100 dark:border-emerald-900 flex flex-col -translate-x-full md:relative md:translate-x-0 transition-transform duration-300">
+            <div class="p-4 border-b border-gray-200 dark:border-emerald-800 flex justify-between items-center">
+                <h1 class="font-bold text-xl brand-gradient">RED Green Hex</h1>
+                <button onclick="toggleSidebar()" class="md:hidden p-2 text-red-500">✕</button>
+            </div>
+            
+            <div class="p-4">
+                <button onclick="createNewChat()" class="w-full flex items-center justify-center gap-2 px-4 py-3 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-sm transition-all shadow-lg shadow-emerald-200 dark:shadow-none">
+                    <span>+</span> নতুন চ্যাট শুরু করুন
+                </button>
+            </div>
+
+            <div id="chat-list" class="flex-1 overflow-y-auto custom-scrollbar p-2 space-y-1"></div>
+
+            <div class="p-4 border-t border-gray-200 dark:border-emerald-800 space-y-2">
+                <button onclick="toggleDarkMode()" class="w-full flex items-center gap-3 p-2 hover:bg-emerald-50 dark:hover:bg-emerald-900 rounded-lg transition">
+                    <span id="theme-icon">🌙</span> থিম পরিবর্তন
+                </button>
+                <button onclick="openSettings()" class="w-full flex items-center gap-3 p-2 hover:bg-emerald-50 dark:hover:bg-emerald-900 rounded-lg transition">
+                    ⚙️ সেটিংস (API Key)
+                </button>
+            </div>
+        </aside>
+
+        <main class="flex-1 flex flex-col min-w-0 h-full relative">
+            <header class="h-14 flex items-center px-4 border-b border-gray-200 dark:border-emerald-900 bg-white/80 dark:bg-emerald-950/80 backdrop-blur-md">
+                <button onclick="toggleSidebar()" class="p-2 mr-2 md:hidden text-emerald-600">☰</button>
+                <h2 id="current-chat-title" class="font-medium truncate text-emerald-700 dark:text-emerald-400">RED Green Hex AI</h2>
+            </header>
+
+            <div id="messages-container" class="flex-1 overflow-y-auto custom-scrollbar p-4 md:p-8 space-y-6 pb-32">
+                <div id="welcome-screen" class="h-full flex flex-col items-center justify-center text-center space-y-4">
+                    <div class="w-20 h-20 bg-gradient-to-tr from-red-500 to-emerald-500 rounded-3xl rotate-12 flex items-center justify-center text-white text-4xl font-bold shadow-xl">RG</div>
+                    <h1 class="text-3xl font-bold brand-gradient">স্বাগতম RED Green Hex-এ!</h1>
+                    <p class="text-gray-500 max-w-sm">আমি আপনার নতুন AI সহকারী। শুরু করতে নিচে কিছু লিখুন।</p>
+                </div>
+            </div>
+
+            <div class="absolute bottom-0 left-0 right-0 p-4 bg-gradient-to-t from-gray-50 dark:from-gray-900">
+                <div class="max-w-3xl mx-auto relative">
+                    <textarea id="user-input" rows="1" 
+                        class="w-full p-4 pr-14 rounded-2xl border border-emerald-200 dark:border-emerald-800 bg-white dark:bg-gray-800 focus:ring-2 focus:ring-emerald-500 focus:outline-none resize-none shadow-xl custom-scrollbar"
+                        placeholder="আপনার প্রশ্নটি এখানে লিখুন..."></textarea>
+                    <button id="send-btn" onclick="handleSendMessage()" 
+                        class="absolute right-3 bottom-3 p-2 bg-emerald-600 text-white rounded-xl hover:bg-red-500 transition-all">
+                        <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 5l7 7m0 0l-7 7m7-7H3"></path></svg>
+                    </button>
+                </div>
+                <div class="h-4"></div>
+            </div>
+        </main>
+    </div>
+
+    <div id="settings-modal" class="fixed inset-0 z-[100] hidden flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm">
+        <div class="bg-white dark:bg-gray-800 w-full max-w-md rounded-2xl p-6 shadow-2xl border-t-4 border-emerald-500">
+            <h3 class="text-xl font-bold mb-4 brand-gradient">সেটিংস</h3>
+            <div class="space-y-4 text-sm">
+                <div>
+                    <label class="block font-medium mb-1">OpenRouter API Key</label>
+                    <input type="password" id="api-key-input" placeholder="sk-or-v1-..." class="w-full p-2 border rounded dark:bg-gray-700 dark:border-emerald-900">
+                </div>
+                <div>
+                    <label class="block font-medium mb-1">AI মডেল</label>
+                    <input type="text" id="model-input" class="w-full p-2 border rounded dark:bg-gray-700 dark:border-emerald-900">
+                </div>
+            </div>
+            <div class="mt-6 flex justify-end gap-3">
+                <button onclick="closeSettings()" class="px-4 py-2 text-gray-500">বাতিল</button>
+                <button onclick="saveSettings()" class="px-6 py-2 bg-emerald-600 text-white rounded-lg font-bold">সেভ করুন</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // State
+        let state = {
+            apiKey: localStorage.getItem('rg_api_key') || '',
+            model: localStorage.getItem('rg_model') || 'google/gemini-2.0-flash-lite:free',
+            darkMode: localStorage.getItem('rg_dark_mode') === 'true',
+            chats: JSON.parse(localStorage.getItem('rg_chats')) || [],
+            currentChatId: null,
+            isGenerating: false
+        };
+
+        const elements = {
+            app: document.getElementById('app'),
+            loading: document.getElementById('loading'),
+            sidebar: document.getElementById('sidebar'),
+            chatList: document.getElementById('chat-list'),
+            messagesContainer: document.getElementById('messages-container'),
+            userInput: document.getElementById('user-input'),
+            settingsModal: document.getElementById('settings-modal'),
+            currentChatTitle: document.getElementById('current-chat-title')
+        };
+
+        function init() {
+            if (state.darkMode) document.documentElement.classList.add('dark');
+            renderChatList();
+            elements.userInput.addEventListener('input', function() {
+                this.style.height = 'auto';
+                this.style.height = (this.scrollHeight) + 'px';
+            });
+            setTimeout(() => {
+                elements.loading.classList.add('hidden');
+                elements.app.classList.remove('opacity-0');
+            }, 800);
+        }
+
+        function toggleSidebar() { elements.sidebar.classList.toggle('-translate-x-full'); }
+
+        function createNewChat() {
+            const id = Date.now().toString();
+            state.chats.unshift({ id, title: 'নতুন কথোপকথন', messages: [] });
+            state.currentChatId = id;
+            saveState();
+            renderChatList();
+            renderMessages();
+            if (window.innerWidth < 768) toggleSidebar();
+        }
+
+        async function handleSendMessage() {
+            const text = elements.userInput.value.trim();
+            if (!text || state.isGenerating) return;
+            if (!state.apiKey) return openSettings();
+
+            if (!state.currentChatId) {
+                const id = Date.now().toString();
+                state.chats.unshift({ id, title: text.substring(0, 25), messages: [] });
+                state.currentChatId = id;
+            }
+
+            const chat = state.chats.find(c => c.id === state.currentChatId);
+            chat.messages.push({ role: 'user', content: text });
+            elements.userInput.value = '';
+            renderMessages();
+            
+            state.isGenerating = true;
+            const aiMsg = { role: 'assistant', content: '' };
+            chat.messages.push(aiMsg);
+            const msgIdx = chat.messages.length - 1;
+            const msgDiv = document.getElementById(`msg-${msgIdx}`);
+
+            try {
+                const res = await fetch("https://openrouter.ai/api/v1/chat/completions", {
+                    method: "POST",
+                    headers: { "Authorization": `Bearer ${state.apiKey}`, "Content-Type": "application/json" },
+                    body: JSON.stringify({ model: state.model, messages: chat.messages.slice(0, -1), stream: true })
+                });
+
+                const reader = res.body.getReader();
+                const decoder = new TextDecoder();
+                while (true) {
+                    const { done, value } = await reader.read();
+                    if (done) break;
+                    const lines = decoder.decode(value).split('\n').filter(l => l.startsWith('data: '));
+                    for (const line of lines) {
+                        try {
+                            const data = JSON.parse(line.slice(6));
+                            const token = data.choices[0]?.delta?.content || '';
+                            aiMsg.content += token;
+                            msgDiv.innerHTML = marked.parse(aiMsg.content);
+                            elements.messagesContainer.scrollTop = elements.messagesContainer.scrollHeight;
+                        } catch(e){}
+                    }
+                }
+            } catch (err) { aiMsg.content = "Error: " + err.message; renderMessages(); }
+            state.isGenerating = false;
+            saveState();
+        }
+
+        function renderChatList() {
+            elements.chatList.innerHTML = state.chats.map(c => `
+                <div onclick="switchChat('${c.id}')" class="p-3 rounded-xl cursor-pointer transition flex justify-between group ${state.currentChatId === c.id ? 'bg-emerald-100 dark:bg-emerald-900 text-emerald-700' : 'hover:bg-gray-100 dark:hover:bg-emerald-900/30'}">
+                    <span class="truncate text-sm"># ${c.title}</span>
+                </div>
+            `).join('');
+        }
+
+        function switchChat(id) { state.currentChatId = id; renderMessages(); renderChatList(); if (window.innerWidth < 768) toggleSidebar(); }
+
+        function renderMessages() {
+            const chat = state.chats.find(c => c.id === state.currentChatId);
+            if (!chat) { document.getElementById('welcome-screen').classList.remove('hidden'); return; }
+            document.getElementById('welcome-screen').classList.add('hidden');
+            elements.messagesContainer.innerHTML = chat.messages.map((m, i) => `
+                <div class="flex ${m.role === 'user' ? 'justify-end' : 'justify-start'} animate-fadeIn">
+                    <div class="max-w-[85%] rounded-2xl p-4 ${m.role === 'user' ? 'bg-emerald-600 text-white shadow-lg' : 'bg-white dark:bg-gray-800 border border-emerald-100 dark:border-emerald-900 shadow-sm'}">
+                        <div id="msg-${i}" class="prose dark:prose-invert text-sm leading-relaxed">${marked.parse(m.content || '...')}</div>
+                    </div>
+                </div>
+            `).join('');
+            elements.messagesContainer.scrollTop = elements.messagesContainer.scrollHeight;
+        }
+
+        function toggleDarkMode() { state.darkMode = !state.darkMode; document.documentElement.classList.toggle('dark'); saveState(); }
+        function openSettings() { document.getElementById('api-key-input').value = state.apiKey; document.getElementById('model-input').value = state.model; elements.settingsModal.classList.remove('hidden'); }
+        function closeSettings() { elements.settingsModal.classList.add('hidden'); }
+        function saveSettings() { state.apiKey = document.getElementById('api-key-input').value; state.model = document.getElementById('model-input').value; saveState(); closeSettings(); }
+        function saveState() { 
+            localStorage.setItem('rg_api_key', state.apiKey); 
+            localStorage.setItem('rg_model', state.<!DOCTYPE html>
+<html lang="bn" class="h-full">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>RED Green Hex - AI Chat</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+    <style>
+        .custom-scrollbar::-webkit-scrollbar { width: 5px; }
+        .custom-scrollbar::-webkit-scrollbar-thumb { background: #10b981; border-radius: 10px; }
+        #loading {
+            position: fixed; inset: 0; background: white; 
+            display: flex; flex-direction: column; align-items: center; justify-content: center;
+            z-index: 9999; font-family: sans-serif;
+        }
+        .dark #loading { background: #064e3b; color: white; }
+        .brand-gradient {
+            background: linear-gradient(to right, #ef4444, #10b981);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+    </style>
+</head>
+<body class="bg-gray-50 dark:bg-gray-900 text-gray-900 dark:text-gray-100 h-full overflow-hidden">
+
+    <div id="loading">
+        <h1 class="text-2xl font-bold brand-gradient mb-2">RED Green Hex</h1>
+        <p class="animate-pulse">প্রস্তুত হচ্ছে...</p>
+    </div>
+
+    <div id="app" class="flex h-full w-full opacity-0 transition-opacity duration-500">
+        <aside id="sidebar" class="fixed inset-y-0 left-0 z-50 w-72 bg-white dark:bg-emerald-950 border-r border-emerald-100 dark:border-emerald-900 flex flex-col -translate-x-full md:relative md:translate-x-0 transition-transform duration-300">
+            <div class="p-4 border-b border-gray-200 dark:border-emerald-800 flex justify-between items-center">
+                <h1 class="font-bold text-xl brand-gradient">RED Green Hex</h1>
+                <button onclick="toggleSidebar()" class="md:hidden p-2 text-red-500">✕</button>
+            </div>
+            
+            <div class="p-4">
+                <button onclick="createNewChat()" class="w-full flex items-center justify-center gap-2 px-4 py-3 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-sm transition-all shadow-lg shadow-emerald-200 dark:shadow-none">
+                    <span>+</span> নতুন চ্যাট শুরু করুন
+                </button>
+            </div>
+
+            <div id="chat-list" class="flex-1 overflow-y-auto custom-scrollbar p-2 space-y-1"></div>
+
+            <div class="p-4 border-t border-gray-200 dark:border-emerald-800 space-y-2">
+                <button onclick="toggleDarkMode()" class="w-full flex items-center gap-3 p-2 hover:bg-emerald-50 dark:hover:bg-emerald-900 rounded-lg transition">
+                    <span id="theme-icon">🌙</span> থিম পরিবর্তন
+                </button>
+                <button onclick="openSettings()" class="w-full flex items-center gap-3 p-2 hover:bg-emerald-50 dark:hover:bg-emerald-900 rounded-lg transition">
+                    ⚙️ সেটিংস (API Key)
+                </button>
+            </div>
+        </aside>
+
+        <main class="flex-1 flex flex-col min-w-0 h-full relative">
+            <header class="h-14 flex items-center px-4 border-b border-gray-200 dark:border-emerald-900 bg-white/80 dark:bg-emerald-950/80 backdrop-blur-md">
+                <button onclick="toggleSidebar()" class="p-2 mr-2 md:hidden text-emerald-600">☰</button>
+                <h2 id="current-chat-title" class="font-medium truncate text-emerald-700 dark:text-emerald-400">RED Green Hex AI</h2>
+            </header>
+
+            <div id="messages-container" class="flex-1 overflow-y-auto custom-scrollbar p-4 md:p-8 space-y-6 pb-32">
+                <div id="welcome-screen" class="h-full flex flex-col items-center justify-center text-center space-y-4">
+                    <div class="w-20 h-20 bg-gradient-to-tr from-red-500 to-emerald-500 rounded-3xl rotate-12 flex items-center justify-center text-white text-4xl font-bold shadow-xl">RG</div>
+                    <h1 class="text-3xl font-bold brand-gradient">স্বাগতম RED Green Hex-এ!</h1>
+                    <p class="text-gray-500 max-w-sm">আমি আপনার নতুন AI সহকারী। শুরু করতে নিচে কিছু লিখুন।</p>
+                </div>
+            </div>
+
+            <div class="absolute bottom-0 left-0 right-0 p-4 bg-gradient-to-t from-gray-50 dark:from-gray-900">
+                <div class="max-w-3xl mx-auto relative">
+                    <textarea id="user-input" rows="1" 
+                        class="w-full p-4 pr-14 rounded-2xl border border-emerald-200 dark:border-emerald-800 bg-white dark:bg-gray-800 focus:ring-2 focus:ring-emerald-500 focus:outline-none resize-none shadow-xl custom-scrollbar"
+                        placeholder="আপনার প্রশ্নটি এখানে লিখুন..."></textarea>
+                    <button id="send-btn" onclick="handleSendMessage()" 
+                        class="absolute right-3 bottom-3 p-2 bg-emerald-600 text-white rounded-xl hover:bg-red-500 transition-all">
+                        <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 5l7 7m0 0l-7 7m7-7H3"></path></svg>
+                    </button>
+                </div>
+                <div class="h-4"></div>
+            </div>
+        </main>
+    </div>
+
+    <div id="settings-modal" class="fixed inset-0 z-[100] hidden flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm">
+        <div class="bg-white dark:bg-gray-800 w-full max-w-md rounded-2xl p-6 shadow-2xl border-t-4 border-emerald-500">
+            <h3 class="text-xl font-bold mb-4 brand-gradient">সেটিংস</h3>
+            <div class="space-y-4 text-sm">
+                <div>
+                    <label class="block font-medium mb-1">OpenRouter API Key</label>
+                    <input type="password" id="api-key-input" placeholder="sk-or-v1-..." class="w-full p-2 border rounded dark:bg-gray-700 dark:border-emerald-900">
+                </div>
+                <div>
+                    <label class="block font-medium mb-1">AI মডেল</label>
+                    <input type="text" id="model-input" class="w-full p-2 border rounded dark:bg-gray-700 dark:border-emerald-900">
+                </div>
+            </div>
+            <div class="mt-6 flex justify-end gap-3">
+                <button onclick="closeSettings()" class="px-4 py-2 text-gray-500">বাতিল</button>
+                <button onclick="saveSettings()" class="px-6 py-2 bg-emerald-600 text-white rounded-lg font-bold">সেভ করুন</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // State
+        let state = {
+            apiKey: localStorage.getItem('rg_api_key') || '',
+            model: localStorage.getItem('rg_model') || 'google/gemini-2.0-flash-lite:free',
+            darkMode: localStorage.getItem('rg_dark_mode') === 'true',
+            chats: JSON.parse(localStorage.getItem('rg_chats')) || [],
+            currentChatId: null,
+            isGenerating: false
+        };
+
+        const elements = {
+            app: document.getElementById('app'),
+            loading: document.getElementById('loading'),
+            sidebar: document.getElementById('sidebar'),
+            chatList: document.getElementById('chat-list'),
+            messagesContainer: document.getElementById('messages-container'),
+            userInput: document.getElementById('user-input'),
+            settingsModal: document.getElementById('settings-modal'),
+            currentChatTitle: document.getElementById('current-chat-title')
+        };
+
+        function init() {
+            if (state.darkMode) document.documentElement.classList.add('dark');
+            renderChatList();
+            elements.userInput.addEventListener('input', function() {
+                this.style.height = 'auto';
+                this.style.height = (this.scrollHeight) + 'px';
+            });
+            setTimeout(() => {
+                elements.loading.classList.add('hidden');
+                elements.app.classList.remove('opacity-0');
+            }, 800);
+        }
+
+        function toggleSidebar() { elements.sidebar.classList.toggle('-translate-x-full'); }
+
+        function createNewChat() {
+            const id = Date.now().toString();
+            state.chats.unshift({ id, title: 'নতুন কথোপকথন', messages: [] });
+            state.currentChatId = id;
+            saveState();
+            renderChatList();
+            renderMessages();
+            if (window.innerWidth < 768) toggleSidebar();
+        }
+
+        async function handleSendMessage() {
+            const text = elements.userInput.value.trim();
+            if (!text || state.isGenerating) return;
+            if (!state.apiKey) return openSettings();
+
+            if (!state.currentChatId) {
+                const id = Date.now().toString();
+                state.chats.unshift({ id, title: text.substring(0, 25), messages: [] });
+                state.currentChatId = id;
+            }
+
+            const chat = state.chats.find(c => c.id === state.currentChatId);
+            chat.messages.push({ role: 'user', content: text });
+            elements.userInput.value = '';
+            renderMessages();
+            
+            state.isGenerating = true;
+            const aiMsg = { role: 'assistant', content: '' };
+            chat.messages.push(aiMsg);
+            const msgIdx = chat.messages.length - 1;
+            const msgDiv = document.getElementById(`msg-${msgIdx}`);
+
+            try {
+                const res = await fetch("https://openrouter.ai/api/v1/chat/completions", {
+                    method: "POST",
+                    headers: { "Authorization": `Bearer ${state.apiKey}`, "Content-Type": "application/json" },
+                    body: JSON.stringify({ model: state.model, messages: chat.messages.slice(0, -1), stream: true })
+                });
+
+                const reader = res.body.getReader();
+                const decoder = new TextDecoder();
+                while (true) {
+                    const { done, value } = await reader.read();
+                    if (done) break;
+                    const lines = decoder.decode(value).split('\n').filter(l => l.startsWith('data: '));
+                    for (const line of lines) {
+                        try {
+                            const data = JSON.parse(line.slice(6));
+                            const token = data.choices[0]?.delta?.content || '';
+                            aiMsg.content += token;
+                            msgDiv.innerHTML = marked.parse(aiMsg.content);
+                            elements.messagesContainer.scrollTop = elements.messagesContainer.scrollHeight;
+                        } catch(e){}
+                    }
+                }
+            } catch (err) { aiMsg.content = "Error: " + err.message; renderMessages(); }
+            state.isGenerating = false;
+            saveState();
+        }
+
+        function renderChatList() {
+            elements.chatList.innerHTML = state.chats.map(c => `
+                <div onclick="switchChat('${c.id}')" class="p-3 rounded-xl cursor-pointer transition flex justify-between group ${state.currentChatId === c.id ? 'bg-emerald-100 dark:bg-emerald-900 text-emerald-700' : 'hover:bg-gray-100 dark:hover:bg-emerald-900/30'}">
+                    <span class="truncate text-sm"># ${c.title}</span>
+                </div>
+            `).join('');
+        }
+
+        function switchChat(id) { state.currentChatId = id; renderMessages(); renderChatList(); if (window.innerWidth < 768) toggleSidebar(); }
+
+        function renderMessages() {
+            const chat = state.chats.find(c => c.id === state.currentChatId);
+            if (!chat) { document.getElementById('welcome-screen').classList.remove('hidden'); return; }
+            document.getElementById('welcome-screen').classList.add('hidden');
+            elements.messagesContainer.innerHTML = chat.messages.map((m, i) => `
+                <div class="flex ${m.role === 'user' ? 'justify-end' : 'justify-start'} animate-fadeIn">
+                    <div class="max-w-[85%] rounded-2xl p-4 ${m.role === 'user' ? 'bg-emerald-600 text-white shadow-lg' : 'bg-white dark:bg-gray-800 border border-emerald-100 dark:border-emerald-900 shadow-sm'}">
+                        <div id="msg-${i}" class="prose dark:prose-invert text-sm leading-relaxed">${marked.parse(m.content || '...')}</div>
+                    </div>
+                </div>
+            `).join('');
+            elements.messagesContainer.scrollTop = elements.messagesContainer.scrollHeight;
+        }
+
+        function toggleDarkMode() { state.darkMode = !state.darkMode; document.documentElement.classList.toggle('dark'); saveState(); }
+        function openSettings() { document.getElementById('api-key-input').value = state.apiKey; document.getElementById('model-input').value = state.model; elements.settingsModal.classList.remove('hidden'); }
+        function closeSettings() { elements.settingsModal.classList.add('hidden'); }
+        function saveSettings() { state.apiKey = document.getElementById('api-key-input').value; state.model = document.getElementById('model-input').value; saveState(); closeSettings(); }
+        function saveState() { 
+            localStorage.setItem('rg_api_key', state.apiKey); 
+            localStorage.setItem('rg_model', state.
